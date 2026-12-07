@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EmbedTube Search & Player</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter e JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {a
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        yt: {
+                            bg: '#0f0f0f',
+                            surface: '#18181b',
+                            elevated: '#27272a',
+                            red: '#ff0000',
+                            redHover: '#cc0000',
+                            border: '#3f3f46'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0f0f0f;
+            color: #f4f4f5;
+        }
+        .aspect-video-container {
+            position: relative;
+            width: 100%;
+            padding-bottom: 56.25%;
+            background-color: #000;
+            border-radius: 0.75rem;
+            overflow: hidden;
+        }
+        .aspect-video-container iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: 0;
+        }
+        /* Scrollbar discreta */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f0f0f;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #27272a;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3f3f46;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-red-600 selection:text-white">
+
+    <!-- Barra de Navegação Superior -->
+    <header class="sticky top-0 z-40 bg-yt-bg/95 backdrop-blur-md border-b border-zinc-800 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+            
+            <!-- Logo -->
+            <div class="flex items-center justify-between">
+                <a href="#" onclick="resetToDefault(); return false;" class="flex items-center gap-2.5 group">
+                    <div class="w-9 h-6 bg-yt-red rounded-lg flex items-center justify-center shadow-lg shadow-red-600/20 group-hover:scale-105 transition-transform">
+                        <svg class="w-4 h-4 text-white fill-current" viewBox="0 0 24 24">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                    </div>
+                    <span class="text-lg font-bold tracking-tight text-white">
+                        Embed<span class="text-yt-red">Tube</span>
+                    </span>
+                </a>
+                <span class="lg:hidden text-[11px] font-mono px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700">
+                    Search & Player
+                </span>
+            </div>
+
+            <!-- Barra de Busca Central + Seletor de API -->
+            <div class="flex-1 max-w-3xl flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <!-- Campo de Pesquisa -->
+                <div class="flex-1 flex items-center bg-zinc-950 border border-zinc-700 focus-within:border-red-500 rounded-full overflow-hidden transition-colors">
+                    <input 
+                        type="text" 
+                        id="search-input" 
+                        placeholder="Pesquisar vídeos..." 
+                        class="w-full bg-transparent px-4 py-2 text-sm text-white placeholder-zinc-500 outline-none"
+                    >
+                    <button 
+                        type="button" 
+                        onclick="performSearch()" 
+                        title="Pesquisar"
+                        class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-5 py-2 border-l border-zinc-700 transition-colors flex items-center justify-center cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Seletor de API de Busca -->
+                <div class="flex items-center gap-1.5">
+                    <select 
+                        id="api-select" 
+                        onchange="handleApiSelectChange()"
+                        title="Motor de Busca (API Pública)"
+                        class="bg-zinc-900 border border-zinc-700 hover:border-zinc-600 rounded-full px-3 py-2 text-xs text-zinc-200 outline-none cursor-pointer max-w-[200px]"
+                    >
+                        <option value="https://pipedapi.kavin.rocks|piped">API: Piped (kavin.rocks)</option>
+                        <option value="https://pipedapi.adminforge.de|piped">API: Piped (adminforge.de)</option>
+                        <option value="https://inv.nadeko.net|invidious">API: Invidious (nadeko.net)</option>
+                        <option value="https://iv.datura.network|invidious">API: Invidious (datura.network)</option>
+                        <option value="custom">API Personalizada...</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Input Direto de URL / ID à Direita -->
+            <div class="flex items-center gap-1.5">
+                <input 
+                    type="text" 
+                    id="direct-id-input" 
+                    placeholder="ID ou URL direta..." 
+                    class="w-full lg:w-44 bg-zinc-950 border border-zinc-700 focus:border-red-500 rounded-lg px-3 py-1.5 text-xs text-white placeholder-zinc-500 outline-none font-mono"
+                >
+                <button 
+                    type="button" 
+                    onclick="loadDirectVideo()" 
+                    class="bg-yt-red hover:bg-yt-redHover text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                >
+                    Abrir
+                </button>
+            </div>
+        </div>
+
+        <!-- Campo Extra para API Customizada (Oculto por padrão) -->
+        <div id="custom-api-bar" class="hidden max-w-7xl mx-auto mt-2.5 pt-2.5 border-t border-zinc-800/80 flex flex-wrap items-center gap-2 text-xs">
+            <span class="text-zinc-400 font-medium">Endpoint Customizado:</span>
+            <input 
+                type="text" 
+                id="custom-api-url" 
+                placeholder="https://sua-instancia-piped-ou-invidious.com" 
+                class="flex-1 min-w-[220px] bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-1.5 text-white font-mono outline-none focus:border-red-500"
+            >
+            <select id="custom-api-type" class="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-zinc-200 outline-none">
+                <option value="piped">Formato Piped (/search)</option>
+                <option value="invidious">Formato Invidious (/api/v1/search)</option>
+            </select>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-6">
+
+        <!-- Banner de Status / Feedback -->
+        <div id="status-banner" class="hidden rounded-xl p-3.5 text-xs sm:text-sm font-medium border flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <span id="status-icon"></span>
+                <span id="status-message"></span>
+            </div>
+            <button onclick="hideStatus()" class="text-xs opacity-75 hover:opacity-100 px-2 py-1 rounded bg-black/20">Fechar</button>
+        </div>
+
+        <!-- Seção do Player Principal -->
+        <section id="player-section" class="bg-yt-surface border border-zinc-800 rounded-2xl p-3 sm:p-5 shadow-2xl space-y-4">
+            <!-- Container 16:9 -->
+            <div class="aspect-video-container ring-1 ring-zinc-800">
+                <iframe 
+                    id="main-player"
+                    src="https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?autoplay=0&rel=0"
+                    title="EmbedTube Player"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowfullscreen>
+                </iframe>
+            </div>
+
+            <!-- Barra de Metadados e Controles do Embed -->
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-1">
+                <!-- Título e Canal do Vídeo Atual -->
+                <div class="space-y-1 min-w-0 flex-1">
+                    <h1 id="player-title" class="text-base sm:text-lg font-bold text-white truncate">
+                        Big Buck Bunny 60fps 4K - Blender Foundation Short Film
+                    </h1>
+                    <div class="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                        <span id="player-channel" class="font-medium text-zinc-300">Blender</span>
+                        <span>•</span>
+                        <span>ID: <code id="player-video-id" class="font-mono text-red-400 select-all">aqz-KE-bpKQ</code></span>
+                    </div>
+                </div>
+
+                <!-- Seletor de Motor/Domínio de Embed + URL Atual -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <div class="flex items-center gap-2 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2">
+                        <span class="text-xs text-zinc-400 whitespace-nowrap">Player:</span>
+                        <select 
+                            id="embed-engine-select" 
+                            onchange="reloadCurrentVideo()"
+                            class="bg-transparent text-xs font-semibold text-white outline-none cursor-pointer"
+                        >
+                            <option value="nocookie" selected>youtube-nocookie.com</option>
+                            <option value="youtube">youtube.com</option>
+                            <option value="piped">piped.video</option>
+                            <option value="invidious">yewtu.be</option>
+                        </select>
+                    </div>
+
+                    <button 
+                        type="button" 
+                        onclick="copyCurrentEmbedUrl()" 
+                        class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-xl px-3.5 py-2 text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                        title="Copiar URL do Iframe"
+                    >
+                        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                        </svg>
+                        <span id="current-embed-url-label" class="font-mono truncate max-w-[200px] sm:max-w-[240px]">
+                            youtube-nocookie.com/embed/aqz-KE-bpKQ
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Seção de Resultados de Busca / Vídeos Sugeridos -->
+        <section class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+                <div class="flex items-center gap-2">
+                    <h2 id="results-heading" class="text-base font-bold text-white">Vídeos Recomendados para Teste</h2>
+                    <span id="results-count" class="text-xs bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded-full font-mono">8 vídeos</span>
+                </div>
+                <div id="search-spinner" class="hidden flex items-center gap-2 text-xs text-red-400 font-medium">
+                    <svg class="animate-spin h-4 w-4 text-red-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <span>Buscando nas APIs...</span>
+                </div>
+            </div>
+
+            <!-- Grade Responsiva (4 colunas no desktop) -->
+            <div id="videos-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Os cards serão renderizados via JavaScript -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Rodapé -->
+    <footer class="border-t border-zinc-800/80 py-5 px-4 text-center text-xs text-zinc-500">
+        EmbedTube Search & Player • Busca descentralizada via Piped/Invidious com reprodução em iframe isolado.
+    </footer>
+
+    <script>
+        // Lista ordenada de APIs públicas para fallback automático
+        const PUBLIC_APIS = [
+            { url: 'https://pipedapi.kavin.rocks', type: 'piped', name: 'Piped (kavin.rocks)' },
+            { url: 'https://pipedapi.adminforge.de', type: 'piped', name: 'Piped (adminforge.de)' },
+            { url: 'https://inv.nadeko.net', type: 'invidious', name: 'Invidious (nadeko.net)' },
+            { url: 'https://iv.datura.network', type: 'invidious', name: 'Invidious (datura.network)' }
+        ];
+
+        // Vídeos iniciais pré-carregados para demonstração imediata
+        const DEFAULT_VIDEOS = [
+            {
+                id: 'aqz-KE-bpKQ',
+                title: 'Big Buck Bunny 60fps 4K - Blender Foundation Short Film',
+                channel: 'Blender',
+                duration: '10:35',
+                views: '18 mi de visualizações',
+                uploaded: 'Curta Oficial'
+            },
+            {
+                id: 'LXb3EKWsInQ',
+                title: 'COSTA RICA IN 4K 60fps HDR (Ultra HD)',
+                channel: 'Jacob + Katie Schwarz',
+                duration: '05:14',
+                views: '112 mi de visualizações',
+                uploaded: 'Demo 4K HDR'
+            },
+            {
+                id: 'jfKfPfyJRdk',
+                title: 'lofi hip hop radio 📚 - beats to relax/study to',
+                channel: 'Lofi Girl',
+                duration: 'AO VIVO',
+                views: 'Transmissão contínua',
+                uploaded: 'Ao vivo'
+            },
+            {
+                id: 'eRsGyueVLvQ',
+                title: 'Sintel - Open Movie by Blender Foundation',
+                channel: 'Blender',
+                duration: '14:48',
+                views: '8,4 mi de visualizações',
+                uploaded: 'Open Movie'
+            },
+            {
+                id: 'YE7VzlLtp-4',
+                title: 'Big Buck Bunny (Versão Clássica HD)',
+                channel: 'Blender',
+                duration: '09:56',
+                views: '25 mi de visualizações',
+                uploaded: 'Open Movie'
+            },
+            {
+                id: 'R6MlUcmOul8',
+                title: 'Tears of Steel - Blender Foundation Sci-Fi Short Film',
+                channel: 'Blender',
+                duration: '12:14',
+                views: '9,1 mi de visualizações',
+                uploaded: 'Open Movie'
+            },
+            {
+                id: '9C1Km6xfdMA',
+                title: 'Spring - Blender Open Movie',
+                channel: 'Blender Studio',
+                duration: '07:44',
+                views: '15 mi de visualizações',
+                uploaded: 'Open Movie'
+            },
+            {
+                id: 'WhWc3b3KhnY',
+                title: 'Charge - Blender Open Movie',
+                channel: 'Blender Studio',
+                duration: '03:54',
+                views: '6,2 mi de visualizações',
+                uploaded: 'Open Movie'
+            }
+        ];
+
+        // Estado atual do vídeo carregado
+        let currentState = {
+            videoId: 'aqz-KE-bpKQ',
+            title: 'Big Buck Bunny 60fps 4K - Blender Foundation Short Film',
+            channel: 'Blender',
+            autoplay: 0
+        };
+
+        /**
+         * Constrói a URL do iframe com base no motor/domínio escolhido
+         */
+        function buildEmbedUrl(videoId, engine, autoplay = 1) {
+            switch (engine) {
+                case 'youtube':
+                    return `https://www.youtube.com/embed/${videoId}?autoplay=${autoplay}&rel=0`;
+                case 'piped':
+                    return `https://piped.video/embed/${videoId}?autoplay=${autoplay}`;
+                case 'invidious':
+                    return `https://yewtu.be/embed/${videoId}?autoplay=${autoplay}`;
+                case 'nocookie':
+                default:
+                    return `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=${autoplay}&rel=0`;
+            }
+        }
+
+        /**
+         * Carrega um vídeo no player principal e rola suavemente para o topo
+         */
+        function playVideo(videoId, title = 'Vídeo Selecionado', channel = 'YouTube Embed', autoplay = 1, shouldScroll = true) {
+            if (!videoId || videoId.length !== 11) {
+                showStatus('ID de vídeo inválido. Certifique-se de que possui 11 caracteres.', 'error');
+                return;
+            }
+
+            currentState = { videoId, title, channel, autoplay };
+            const engine = document.getElementById('embed-engine-select').value;
+            const embedUrl = buildEmbedUrl(videoId, engine, autoplay);
+
+            document.getElementById('main-player').src = embedUrl;
+            document.getElementById('player-title').textContent = title;
+            document.getElementById('player-channel').textContent = channel;
+            document.getElementById('player-video-id').textContent = videoId;
+            document.getElementById('current-embed-url-label').textContent = embedUrl.replace('https://', '');
+
+            if (shouldScroll) {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        /**
+         * Recarrega o vídeo atual quando o usuário troca o motor de embed (nocookie, youtube, piped, etc.)
+         */
+        function reloadCurrentVideo() {
+            playVideo(currentState.videoId, currentState.title, currentState.channel, 1, false);
+        }
+
+        /**
+         * Extrai o ID de 11 caracteres de links do YouTube, Piped, Invidious ou ID puro
+         */
+        function extractVideoId(input) {
+            if (!input) return null;
+            const trimmed = input.trim();
+
+            if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
+                return trimmed;
+            }
+
+            const regex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts|live)\/|.*[?&]v=)|youtu\.be\/|youtube-nocookie\.com\/embed\/|piped\.video\/watch\?v=|yewtu\.be\/watch\?v=|\/watch\?v=)([^"&?\/\s]{11})/i;
+            const match = trimmed.match(regex);
+            return match ? match[1] : null;
+        }
+
+        /**
+         * Carrega vídeo a partir do campo direto no canto superior direito
+         */
+        function loadDirectVideo() {
+            const rawValue = document.getElementById('direct-id-input').value;
+            const videoId = extractVideoId(rawValue);
+
+            if (!videoId) {
+                showStatus('Link ou ID inválido. Cole uma URL do YouTube ou um ID de 11 caracteres.', 'error');
+                return;
+            }
+
+            hideStatus();
+            playVideo(videoId, `Vídeo Direto (${videoId})`, 'Carregamento Manual', 1, true);
+        }
+
+        /**
+         * Formata segundos em MM:SS ou HH:MM:SS
+         */
+        function formatDuration(seconds) {
+            if (!seconds || seconds <= 0) return 'AO VIVO';
+            const hrs = Math.floor(seconds / 3600);
+            const mins = Math.floor((seconds % 3600) / 60);
+            const secs = Math.floor(seconds % 60);
+            if (hrs > 0) {
+                return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            }
+            return `${mins}:${String(secs).padStart(2, '0')}`;
+        }
+
+        /**
+         * Formata contagem de visualizações
+         */
+        function formatViews(views) {
+            if (views === undefined || views === null || views < 0) return '';
+            if (views >= 1000000) return `${(views / 1000000).toFixed(1).replace('.', ',')} mi de visualizações`;
+            if (views >= 1000) return `${Math.floor(views / 1000)} mil visualizações`;
+            return `${views} visualizações`;
+        }
+
+        /**
+         * Mostra/esconde barra de API personalizada
+         */
+        function handleApiSelectChange() {
+            const val = document.getElementById('api-select').value;
+            const customBar = document.getElementById('custom-api-bar');
+            if (val === 'custom') {
+                customBar.classList.remove('hidden');
+            } else {
+                customBar.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Executa a busca na API selecionada com fallback automático entre as instâncias públicas
+         */
+        async function performSearch() {
+            const query = document.getElementById('search-input').value.trim();
+            if (!query) {
+                showStatus('Digite um termo para pesquisar vídeos.', 'info');
+                return;
+            }
+
+            // Verifica se o usuário colou um link direto na barra de pesquisa
+            const directId = extractVideoId(query);
+            if (directId && (query.includes('http') || query.length === 11)) {
+                playVideo(directId, `Vídeo Direto (${directId})`, 'Link Direto', 1, true);
+                return;
+            }
+
+            const spinner = document.getElementById('search-spinner');
+            spinner.classList.remove('hidden');
+            hideStatus();
+
+            // Monta fila de tentativas começando pela API escolhida pelo usuário
+            const selectedVal = document.getElementById('api-select').value;
+            let apiQueue = [];
+
+            if (selectedVal === 'custom') {
+                const customUrl = document.getElementById('custom-api-url').value.trim().replace(/\/+$/, '');
+                const customType = document.getElementById('custom-api-type').value;
+                if (!customUrl) {
+                    spinner.classList.add('hidden');
+                    showStatus('Informe a URL da API personalizada antes de pesquisar.', 'error');
+                    return;
+                }
+                apiQueue.push({ url: customUrl, type: customType, name: 'API Personalizada' });
+            } else {
+                const [selUrl, selType] = selectedVal.split('|');
+                const primary = PUBLIC_APIS.find(a => a.url === selUrl) || { url: selUrl, type: selType, name: selUrl };
+                apiQueue = [primary, ...PUBLIC_APIS.filter(a => a.url !== selUrl)];
+            }
+
+            let results = null;
+            let usedApiName = '';
+
+            for (const api of apiQueue) {
+                try {
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(() => controller.abort(), 7000);
+
+                    const endpoint = api.type === 'piped'
+                        ? `${api.url}/search?q=${encodeURIComponent(query)}&filter=videos`
+                        : `${api.url}/api/v1/search?q=${encodeURIComponent(query)}&type=video`;
+
+                    const response = await fetch(endpoint, { signal: controller.signal });
+                    clearTimeout(timeoutId);
+
+                    if (!response.ok) continue;
+                    const data = await response.json();
+
+                    if (api.type === 'piped' && Array.isArray(data.items)) {
+                        results = data.items
+                            .filter(item => item.type === 'stream' || item.url)
+                            .map(item => {
+                                const id = extractVideoId(item.url);
+                                return {
+                                    id,
+                                    title: item.title || 'Sem título',
+                                    channel: item.uploaderName || 'Canal desconhecido',
+                                    duration: formatDuration(item.duration),
+                                    views: formatViews(item.views),
+                                    uploaded: item.uploadedDate || ''
+                                };
+                            })
+                            .filter(v => v.id);
+                    } else if (api.type === 'invidious' && Array.isArray(data)) {
+                        results = data
+                            .filter(item => item.type === 'video' && item.videoId)
+                            .map(item => ({
+                                id: item.videoId,
+                                title: item.title || 'Sem título',
+                                channel: item.author || 'Canal desconhecido',
+                                duration: formatDuration(item.lengthSeconds),
+                                views: formatViews(item.viewCount),
+                                uploaded: item.publishedText || ''
+                            }));
+                    }
+
+                    if (results && results.length > 0) {
+                        usedApiName = api.name;
+                        break;
+                    }
+                } catch (err) {
+                    // Tenta a próxima instância na fila silenciosamente
+                    console.warn(`Falha na API ${api.name}:`, err.message);
+                }
+            }
+
+            spinner.classList.add('hidden');
+
+            if (results && results.length > 0) {
+                document.getElementById('results-heading').textContent = `Resultados para "${query}"`;
+                renderVideoGrid(results);
+                showStatus(`Busca concluída via ${usedApiName} (${results.length} vídeos encontrados).`, 'success');
+                setTimeout(hideStatus, 4000);
+            } else {
+                showStatus(
+                    'Não foi possível obter resultados das APIs públicas (bloqueio de firewall ou instâncias indisponíveis). Use o campo "ID ou URL direta" no topo para carregar qualquer vídeo.',
+                    'error'
+                );
+            }
+        }
+
+        /**
+         * Renderiza os cards de vídeo na grade responsiva com fallback de imagem
+         */
+        function renderVideoGrid(videos) {
+            const grid = document.getElementById('videos-grid');
+            const countBadge = document.getElementById('results-count');
+            countBadge.textContent = `${videos.length} vídeos`;
+            grid.innerHTML = '';
+
+            videos.forEach(video => {
+                const card = document.createElement('article');
+                card.className = 'group bg-yt-surface hover:bg-yt-elevated/80 border border-zinc-800/90 hover:border-zinc-700 rounded-xl overflow-hidden transition-all cursor-pointer flex flex-col shadow-md';
+                card.onclick = () => playVideo(video.id, video.title, video.channel, 1, true);
+
+                // Miniatura com fallback automático para proxy wsrv.nl caso i.ytimg.com esteja bloqueado
+                const primaryThumb = `https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`;
+
+                const metaParts = [video.views, video.uploaded].filter(Boolean).join(' • ');
+
+                card.innerHTML = `
+                    <div class="relative aspect-video bg-zinc-950 overflow-hidden">
+                        <img 
+                            src="${primaryThumb}" 
+                            alt="${escapeHtml(video.title)}"
+                            loading="lazy"
+                            onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='https://wsrv.nl/?url=https://i.ytimg.com/vi/${video.id}/hqdefault.jpg';}else{this.src='https://placehold.co/480x270/18181b/a1a1aa?text=ID:+${video.id}';}"
+                            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        >
+                        <span class="absolute bottom-2 right-2 bg-black/85 text-white text-[11px] font-mono font-semibold px-1.5 py-0.5 rounded">
+                            ${escapeHtml(video.duration)}
+                        </span>
+                    </div>
+                    <div class="p-3.5 flex-1 flex flex-col justify-between space-y-2">
+                        <h3 class="text-sm font-semibold text-zinc-100 group-hover:text-white line-clamp-2 leading-snug">
+                            ${escapeHtml(video.title)}
+                        </h3>
+                        <div class="space-y-0.5">
+                            <p class="text-xs font-medium text-zinc-400 truncate">${escapeHtml(video.channel)}</p>
+                            ${metaParts ? `<p class="text-[11px] text-zinc-500 truncate">${escapeHtml(metaParts)}</p>` : ''}
+                        </div>
+                    </div>
+                `;
+
+                grid.appendChild(card);
+            });
+        }
+
+        /**
+         * Escapa caracteres HTML para evitar XSS nos títulos retornados pelas APIs
+         */
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        /**
+         * Restaura a lista inicial de vídeos recomendados
+         */
+        function resetToDefault() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('results-heading').textContent = 'Vídeos Recomendados para Teste';
+            renderVideoGrid(DEFAULT_VIDEOS);
+            hideStatus();
+        }
+
+        /**
+         * Copia a URL completa do iframe atual para a área de transferência
+         */
+        function copyCurrentEmbedUrl() {
+            const iframeSrc = document.getElementById('main-player').src;
+            const temp = document.createElement('textarea');
+            temp.value = iframeSrc;
+            temp.style.position = 'fixed';
+            temp.style.left = '-9999px';
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                showStatus('URL de incorporação copiada para a área de transferência!', 'success');
+                setTimeout(hideStatus, 3000);
+            } catch (e) {
+                showStatus('Não foi possível copiar automaticamente.', 'error');
+            } finally {
+                document.body.removeChild(temp);
+            }
+        }
+
+        /**
+         * Exibe mensagens de status/erro na interface
+         */
+        function showStatus(msg, type = 'info') {
+            const banner = document.getElementById('status-banner');
+            const icon = document.getElementById('status-icon');
+            const text = document.getElementById('status-message');
+
+            banner.className = 'rounded-xl p-3.5 text-xs sm:text-sm font-medium border flex items-center justify-between gap-3';
+            if (type === 'error') {
+                banner.classList.add('bg-red-950/80', 'border-red-800', 'text-red-200');
+                icon.textContent = '⚠️';
+            } else if (type === 'success') {
+                banner.classList.add('bg-emerald-950/80', 'border-emerald-800', 'text-emerald-200');
+                icon.textContent = '✅';
+            } else {
+                banner.classList.add('bg-zinc-900', 'border-zinc-700', 'text-zinc-200');
+                icon.textContent = 'ℹ️';
+            }
+
+            text.textContent = msg;
+            banner.classList.remove('hidden');
+        }
+
+        function hideStatus() {
+            document.getElementById('status-banner').classList.add('hidden');
+        }
+
+        // Eventos de tecla Enter nos inputs
+        document.getElementById('search-input').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                performSearch();
+            }
+        });
+
+        document.getElementById('direct-id-input').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                loadDirectVideo();
+            }
+        });
+
+        // Inicializa a grade com os vídeos recomendados ao carregar a página
+        window.addEventListener('DOMContentLoaded', () => {
+            renderVideoGrid(DEFAULT_VIDEOS);
+        });
+    </script>
+</body>
+</html>
